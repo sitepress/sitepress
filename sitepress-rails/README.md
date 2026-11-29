@@ -25,6 +25,19 @@ sitepress_root # Delete if you don't want your app's root page to be a content p
 
 Restart the Rails application server and point your browser to `http://127.0.0.1:3000/` and if all went well you should see a sitepress page.
 
+## Assets
+
+Put stylesheets, images, and scripts in subdirectories of `app/content/assets`, for example `app/content/assets/stylesheets/site.css`. Sitepress adds each subdirectory to your app's asset pipeline, the same way Rails treats `app/assets`, so assets are referenced without the subdirectory:
+
+```erb
+<%= stylesheet_link_tag "site" %>
+<%= image_tag "logo.png" %>
+```
+
+With Propshaft, the Rails 8 default, this works out of the box: assets are served in development and fingerprinted by `bin/rails assets:precompile`. Importmap pins work the same way, so `pin "site"` in `config/importmap.rb` picks up `app/content/assets/javascripts/site.js`.
+
+Sites registered via `Sitepress.sites` get the same treatment for their own `assets` directory.
+
 ## Multiple sites in a single Rails app
 
 You can serve any number of Sitepress sites from one Rails app — for example a marketing site at `/` and an admin docs site at `/admin/docs`. Three pieces, plain Ruby:
