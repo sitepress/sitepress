@@ -39,7 +39,7 @@ SITEPRESS_PRINT_COMPILE_SUMMARY = ->(compilers) {
 
   puts ""
   puts "Compilation Summary"
-  puts "  Sites:      #{compilers.size}"
+  puts "  Sites:      #{compilers.count}"
   puts "  Succeeded:  #{succeeded}"
   puts "  Failed:     #{failed.size}"
 

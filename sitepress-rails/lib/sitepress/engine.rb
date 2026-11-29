@@ -6,6 +6,12 @@ module Sitepress
     # Set the root of the engine to the gems rails directory.
     config.root = File.expand_path("../../rails", __dir__)
 
+    # `config.root` points at rails/, so Rails would look for tasks in
+    # rails/lib/tasks. They live in lib/tasks, so load them explicitly.
+    rake_tasks do
+      load File.expand_path("../tasks/sitepress_tasks.rake", __dir__)
+    end
+
     # Set the path for the site configuration file.
     paths.add "config/site.rb", with: [
       File.expand_path("./config/site.rb"), # When Sitepress is launched via `sitepress server`.
