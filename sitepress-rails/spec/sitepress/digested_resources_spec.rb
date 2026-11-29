@@ -109,10 +109,30 @@ describe "digested resource URLs", type: :request do
     end
   end
 
+  it "serves SVG files at their digested URL" do
+    svg = Rails.root.join("app/content/pages/images/icon.svg")
+    get "/images/icon-#{Digest::SHA256.file(svg).hexdigest[0, 8]}.svg"
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("image/svg+xml")
+    expect(response.headers["Cache-Control"]).to eq("max-age=31536000, public, immutable")
+  end
+
   describe "linking from a page" do
     # Pages reach the digested URL through the objects they already have:
     # `current_page.node.get(...)` for files next to the page and
     # `site.get(...)` for any file in the site.
+    it "renders digested URLs from a page that isn't an index page, nil-safe for missing files" do
+      svg = Rails.root.join("app/content/pages/images/icon.svg")
+      get "/images/gallery"
+      expect(response).to have_http_status(:ok)
+      body = Nokogiri::HTML(response.body)
+      expect(body.at_css("#any-page")["src"]).to eq(digested_path)
+      expect(body.at_css("#sibling")["src"]).to eq(digested_path)
+      expect(body.at_css("#svg")["src"]).to eq("/images/icon-#{Digest::SHA256.file(svg).hexdigest[0, 8]}.svg")
+      expect(body.at_css("#missing")["src"]).to eq("/images/missing.gif")
+      expect(body.at_css("#image-tag")["src"]).to eq(digested_path)
+    end
+
     it "renders digested URLs via current_page and site, also inside image_tag" do
       get "/images"
       expect(response).to have_http_status(:ok)

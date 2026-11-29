@@ -4,14 +4,15 @@
 
 ### New Features
 
-- **Digested, cache-forever URLs for files in `pages/`.** Images, PDFs, fonts and other files without a template handler now have a URL that changes with their content:
+- **Digested, cache-forever URLs for files in `pages/`.** Files that aren't rendered (PNG, JPEG, GIF, WebP, SVG, PDF, fonts, CSS, JS, JSON, ...) now have a URL that changes with their content:
 
   ```erb
-  <%= image_tag current_page.node.get("hero.webp").digested_request_path %>
+  <% hero = "/de/foo/hero.webp" %>
+  <%= image_tag site.get(hero)&.digested_request_path || hero %>
   <%# => <img src="/de/foo/hero-3f9a1c2b.webp"> %>
   ```
 
-  A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`. A request with an old digest redirects (302) to the current one, so HTML that a CDN still serves keeps its images working. The plain URL keeps working with `ETag`/`Last-Modified` revalidation, for files that need a stable URL. `Compiler::Files` writes both the plain and the digested file. The route constraint routes digested paths to the controller. New API: `Sitepress::Static#digest`, `Sitepress::Resource#digest`, `#digested_request_path`, `#digested_request_filename` and `Sitepress::Site#get_digested`. Only binary sources (`Static`, `Image`) get a digest: pages, text files and files without an extension never do, since one that isn't renderable may be a template whose engine isn't installed.
+  A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`. A request with an old digest redirects (302) to the current one, so HTML that a CDN still serves keeps its images working. Digested requests resolve through the controller's `get`, so files an app hides there stay hidden. The plain URL keeps working with `ETag`/`Last-Modified` revalidation, for files that need a stable URL. `Compiler::Files` writes both the plain and the digested file. New API: `Sitepress::Static#digest`, `Sitepress::Resource#digest`, `Sitepress::Resource#digested_request_path` and `site.get_digested` (on `ResourceIndexer`, delegated from `Site`). Renderable pages never get a digest, and neither do templates whose engine isn't installed (Markdown or Haml without a handler, files without a known MIME type).
 
 ### Improvements
 

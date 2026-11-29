@@ -2,6 +2,8 @@ module Sitepress
   # Builds and parses request paths that carry a content digest, e.g.
   # `/de/foo/hero.webp` <-> `/de/foo/hero-3f9a1c2b.webp`. The digest goes
   # before the last extension, or at the end for files without one.
+  #
+  # @api private
   module DigestedPath
     # Matches the last path segment of a digested path. Only lowercase hex
     # digests of `Static::DIGEST_LENGTH` characters count, and only the last

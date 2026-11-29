@@ -74,8 +74,8 @@ module Sitepress
     # Public method that is primarily called by Rails to display the page. This should
     # be hooked up to the Rails routes file.
     def show
-      if (digested = requested_digested_resource)
-        send_digested_resource(*digested)
+      if (resource = requested_digested_resource)
+        send_digested_resource resource
       else
         render_resource requested_resource
       end
@@ -147,8 +147,8 @@ module Sitepress
     # redirects to the current one instead of 404ing: a CDN may keep
     # serving HTML that references the old digest, and its images must
     # keep working.
-    def send_digested_resource(resource, requested_digest)
-      if requested_digest == resource.digest
+    def send_digested_resource(resource)
+      if resource_request_path == resource.digested_request_path
         # Set the header directly: `expires_in immutable: true` renders
         # as `immutable=true` on Rails 7.2.
         response.headers["Cache-Control"] = "max-age=#{DIGESTED_RESOURCE_MAX_AGE.to_i}, public, immutable"
@@ -160,12 +160,17 @@ module Sitepress
       end
     end
 
-    # Returns `[resource, requested_digest]` if the request path is the
-    # digested path of a non-renderable resource. An exact match wins, so a
-    # file that is really named `logo-deadbeef.png` is served as is.
+    # Returns the resource if the request path is a digested path, current
+    # or stale. An exact match wins, so a file that is really named
+    # `logo-deadbeef.png` is served as is. The resource is looked up through
+    # `get`, so files an app hides by overriding `get` stay hidden at their
+    # digested URLs too.
     def requested_digested_resource
       path = resource_request_path
-      site.get_digested(path) unless site.get(path)
+      return if site.get(path)
+
+      digested = site.get_digested(path)
+      get(digested.request_path) if digested
     end
 
     # Sitepress::ResourceNotFound is handled in the default Sitepress::SiteController

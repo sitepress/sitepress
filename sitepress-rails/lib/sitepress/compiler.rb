@@ -94,8 +94,8 @@ module Sitepress
           # Also write the digested file (e.g. dot-3f9a1c2b.gif) next to the
           # plain one: a static build has no server to redirect, and the plain
           # URL must keep working for files that need a stable URL.
-          if (digested_filename = resource.digested_request_filename)
-            digested_path = path.dirname.join(digested_filename)
+          if (digested_request_path = resource.digested_request_path)
+            digested_path = path.dirname.join(File.basename(digested_request_path))
             status "Copying #{digested_path}"
             cp resource.asset.path, digested_path.expand_path
           end

@@ -4,8 +4,9 @@ require "fileutils"
 require "digest"
 
 # Digested request paths give files co-located with pages (images, PDFs,
-# fonts, ...) a URL that changes with their content, so they can be cached
-# forever. Renderable pages never get one.
+# SVG, CSS, ...) a URL that changes with their content, so they can be
+# cached forever. Renderable pages never get one, and neither do templates
+# whose engine isn't installed.
 RSpec.describe "digested request paths" do
   let(:root) { Pathname.new(Dir.mktmpdir) }
   let(:site) { Sitepress::Site.new(root_path: root) }
@@ -26,9 +27,13 @@ RSpec.describe "digested request paths" do
     write "about.html.erb", "<h1>About</h1>"
     write "de/foo/hero.webp", "hero-bytes"
     write "LICENSE", "license text"
-    write "notes.txt", "<%= secret %>"
     write "logo-deadbeef.png", "logo-bytes"
     write "images/dot.gif", "dot-bytes"
+    write "images/icon.svg", "<svg/>"
+    write "site.css", "body{}"
+    write "site.js", "console.log(1)"
+    write "data.json", "{}"
+    write "notes.slim", "p = secret"
   end
 
   after { FileUtils.rm_rf(root) }
@@ -49,36 +54,55 @@ RSpec.describe "digested request paths" do
     end
   end
 
-  describe Sitepress::Resource do
-    describe "#digested_request_filename" do
-      it "is the filename with the digest before the extension" do
-        expect(site.get("/de/foo/hero.webp").digested_request_filename).to eq("hero-#{short_digest("hero-bytes")}.webp")
+  describe Sitepress::Page do
+    describe "#digest" do
+      it "is the content digest for text files such as SVG, CSS, JS and JSON" do
+        %w[images/icon.svg site.css site.js data.json].each do |path|
+          page = Sitepress::Page.new(path: root.join("pages", path))
+          expect(page.digest).to eq(short_digest(File.binread(root.join("pages", path)))), path
+        end
       end
 
+      # A template whose engine isn't installed isn't renderable, so it would
+      # otherwise be digested and copied as raw source.
+      it "is nil for template types such as Markdown and Haml" do
+        %w[notes.md notes.html.md notes.markdown notes.html.haml].each do |path|
+          page = Sitepress::Page.new(path: write(path, "secret"))
+          expect(page.digest).to be_nil, path
+        end
+      end
 
-      it "is nil for renderable pages" do
-        expect(site.get("/about").digested_request_filename).to be_nil
+      it "is nil for files without a known MIME type, such as Slim or Liquid" do
+        %w[notes.slim notes.liquid].each do |path|
+          page = Sitepress::Page.new(path: write(path, "secret"))
+          expect(page.digest).to be_nil, path
+        end
       end
     end
+  end
 
+  describe Sitepress::Resource do
     describe "#digested_request_path" do
       it "inserts the digest before the extension" do
         resource = site.get("/de/foo/hero.webp")
         expect(resource.digested_request_path).to eq("/de/foo/hero-#{short_digest("hero-bytes")}.webp")
       end
 
-      # Directory reads text files and files without an extension as Page
-      # sources. They may be templates whose engine isn't installed, so they
-      # never get a digested URL (or a digested copy in builds).
-      it "is nil for text files, which may be templates without a handler" do
-        expect(site.get("/notes.txt").renderable?).to be false
-        expect(site.get("/notes.txt").digest).to be_nil
-        expect(site.get("/notes.txt").digested_request_path).to be_nil
+      it "is set for non-renderable text files such as SVG, CSS, JS and JSON" do
+        expect(site.get("/images/icon.svg").digested_request_path).to eq("/images/icon-#{short_digest("<svg/>")}.svg")
+        expect(site.get("/site.css").digested_request_path).to eq("/site-#{short_digest("body{}")}.css")
+        expect(site.get("/site.js").digested_request_path).to eq("/site-#{short_digest("console.log(1)")}.js")
+        expect(site.get("/data.json").digested_request_path).to eq("/data-#{short_digest("{}")}.json")
       end
-      
-      it "is nil for files without an extension, which are read as pages" do
-        expect(site.get("/LICENSE").digest).to be_nil
+
+      it "is nil for files without an extension, which have no known MIME type" do
         expect(site.get("/LICENSE").digested_request_path).to be_nil
+      end
+
+      it "is nil for templates whose engine isn't installed" do
+        resource = site.get("/notes.slim")
+        expect(resource.renderable?).to be false
+        expect(resource.digested_request_path).to be_nil
       end
 
       it "appends another digest to filenames that already end in -<hex>" do
@@ -91,25 +115,42 @@ RSpec.describe "digested request paths" do
         expect(site.get("/about").digest).to be_nil
       end
     end
+
+    describe "#digested_request_filename" do
+      it "is private, like request_filename" do
+        expect(Sitepress::Resource.private_method_defined?(:digested_request_filename)).to be true
+        expect(Sitepress::Resource.private_method_defined?(:request_filename)).to be true
+      end
+    end
+  end
+
+  describe Sitepress::ResourceIndexer do
+    describe "#get_digested" do
+      it "returns the resource for a digested path, whatever digest it carries" do
+        expect(site.resources.get_digested("/de/foo/hero-0123abcd.webp")).to eq(site.get("/de/foo/hero.webp"))
+      end
+    end
   end
 
   describe Sitepress::Site do
     describe "#get_digested" do
-      it "resolves a digested path to the resource and the requested digest" do
-        resource, digest = site.get_digested("/de/foo/hero-0123abcd.webp")
-        expect(resource).to eq(site.get("/de/foo/hero.webp"))
-        expect(digest).to eq("0123abcd")
+      it "is delegated to the resources and returns only the resource" do
+        expect(site.get_digested("/de/foo/hero-0123abcd.webp")).to eq(site.get("/de/foo/hero.webp"))
+        current = site.get("/de/foo/hero.webp").digested_request_path
+        expect(site.get_digested(current)).to eq(site.get("/de/foo/hero.webp"))
       end
 
-      it "does not match text files or files without an extension" do
+      it "resolves text files such as SVG" do
+        expect(site.get_digested("/images/icon-0123abcd.svg")).to eq(site.get("/images/icon.svg"))
+      end
+
+      it "does not match templates whose engine isn't installed, or files without an extension" do
+        expect(site.get_digested("/notes-0123abcd.slim")).to be_nil
         expect(site.get_digested("/LICENSE-0123abcd")).to be_nil
-        expect(site.get_digested("/notes-0123abcd.txt")).to be_nil
       end
 
       it "strips only the last digest from filenames that already end in -<hex>" do
-        resource, digest = site.get_digested("/logo-deadbeef-0123abcd.png")
-        expect(resource).to eq(site.get("/logo-deadbeef.png"))
-        expect(digest).to eq("0123abcd")
+        expect(site.get_digested("/logo-deadbeef-0123abcd.png")).to eq(site.get("/logo-deadbeef.png"))
       end
 
       it "does not match renderable pages whose path looks digested" do

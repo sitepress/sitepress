@@ -12,7 +12,7 @@ module Sitepress
     attr_writer :resources_pipeline
 
     extend Forwardable
-    def_delegators :resources, :get, :glob
+    def_delegators :resources, :get, :get_digested, :glob
     def_delegators :root, :dig
 
     def initialize(root_path: DEFAULT_ROOT_PATH)
@@ -36,21 +36,6 @@ module Sitepress
     # Returns a list of all the resources within #root.
     def resources
       @resources ||= ResourceIndexer.new(node: root, root_path: pages_path)
-    end
-
-    # Resolves a digested request path such as `/de/foo/hero-3f9a1c2b.webp`
-    # to `[resource, requested_digest]`. Returns nil if the path carries no
-    # digest or the undigested resource is missing or renderable. The caller
-    # compares the requested digest with `resource.digest`.
-    def get_digested(request_path)
-      path, digest = DigestedPath.parse(request_path)
-      return unless path
-
-      resource = get(path)
-      # Only the canonical digested path matches, not aliases of it.
-      return unless resource&.digest && DigestedPath.build(resource.request_path, digest) == request_path
-
-      [resource, digest]
     end
 
     def reload!
