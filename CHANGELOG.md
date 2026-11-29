@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- **`rake sitepress:*` tasks are loaded in host Rails apps.** The engine's `config.root` points at `sitepress-rails/rails/`, so Rails looked for tasks in `rails/lib/tasks` while they live in `lib/tasks`; `sitepress:compile`, `sitepress:sites` and `sitepress:sites:compile` never showed up in `bin/rails -T`. The engine now loads them via `rake_tasks`.
+
 ## 5.0.0.beta4
 
 ### New Features
