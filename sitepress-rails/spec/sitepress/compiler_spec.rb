@@ -13,7 +13,8 @@ describe Sitepress::Compiler::Files do
     after { FileUtils.rm_rf(build_path) }
     it "writes files to build_path" do
       subject.compile
-      expect(Dir.glob(build_path.join("**")).size).to eql(4)
+      # 4 pages plus the images/ directory holding pages/images/dot.gif.
+      expect(Dir.glob(build_path.join("**")).size).to eql(5)
     end
   end
 end
