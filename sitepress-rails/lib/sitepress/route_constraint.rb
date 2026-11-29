@@ -25,8 +25,12 @@ module Sitepress
       @path_prefix = path_prefix.presence
     end
 
+    # Matches resources by request path, and digested paths of
+    # non-renderable resources (e.g. `/images/dot-3f9a1c2b.gif`), so the
+    # controller can serve or redirect them.
     def matches?(request)
-      !!site.resources.get(resource_path(request))
+      path = resource_path(request)
+      !!(site.resources.get(path) || site.get_digested(path))
     end
 
     # Resolves the site this constraint guards. If a site was passed in

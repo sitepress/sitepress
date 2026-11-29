@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- **Digested, cache-forever URLs for files in `pages/`.** Files that aren't rendered (PNG, JPEG, GIF, WebP, SVG, PDF, fonts, CSS, JS, JSON, ...) now have a URL that changes with their content:
+
+  ```erb
+  <% hero = "/de/foo/hero.webp" %>
+  <%= image_tag site.get(hero)&.digested_request_path || hero %>
+  <%# => <img src="/de/foo/hero-3f9a1c2b.webp"> %>
+  ```
+
+  A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`. A request with an old digest redirects (302) to the current one, so HTML that a CDN still serves keeps its images working. Digested requests resolve through the controller's `get`, so files an app hides there stay hidden. The plain URL keeps working with `ETag`/`Last-Modified` revalidation, for files that need a stable URL. `Compiler::Files` writes both the plain and the digested file. New API: `Sitepress::Static#digest`, `Sitepress::Resource#digest`, `Sitepress::Resource#digested_request_path` and `site.get_digested` (on `ResourceIndexer`, delegated from `Site`). Renderable pages never get a digest, and neither do templates whose engine isn't installed (Markdown or Haml without a handler, files without a known MIME type).
+
+### Improvements
+
+- **Conditional GET for files served from `pages/`.** Files without a template handler (images, PDFs, fonts, ...) are now sent with `ETag` and `Last-Modified` headers, and a matching `If-None-Match` or `If-Modified-Since` gets a `304 Not Modified` instead of the whole file. Unless the app already set a `Cache-Control`, they are marked `max-age=0, public, must-revalidate`, so shared caches and CDNs may store them and revalidate. Previously they were sent with `Cache-Control: no-cache` and no validators, so every view downloaded them again.
+
 ## 5.0.0.beta4
 
 ### New Features

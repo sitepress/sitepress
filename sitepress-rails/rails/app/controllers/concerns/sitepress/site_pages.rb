@@ -12,6 +12,9 @@ module Sitepress
     # Default root path of resources.
     ROOT_RESOURCE_PATH = "".freeze
 
+    # Seconds a file requested with its current digest may be cached.
+    DIGESTED_RESOURCE_MAX_AGE = 365.days
+
     extend ActiveSupport::Concern
 
     # Lazy default + view-path injection for the controller's bound site.
@@ -71,7 +74,11 @@ module Sitepress
     # Public method that is primarily called by Rails to display the page. This should
     # be hooked up to the Rails routes file.
     def show
-      render_resource requested_resource
+      if (resource = requested_digested_resource)
+        send_digested_resource resource
+      else
+        render_resource requested_resource
+      end
     end
 
     protected
@@ -118,10 +125,56 @@ module Sitepress
       append_view_path resource.asset.path.dirname
     end
 
+    # Files without a template handler keep the same URL when their content
+    # changes, so they can't be cached forever. Send ETag and Last-Modified
+    # so browsers and CDNs can revalidate with a cheap 304 Not Modified
+    # instead of downloading the file again. Files in pages/ are public
+    # site content, so shared caches may store them too, unless the app
+    # already set its own Cache-Control. The ETag leaves out the path, so it
+    # survives deploys into a new release directory.
     def send_binary_resource(resource)
-      send_file resource.asset.path,
+      path = resource.asset.path
+      stat = File.stat(path)
+      expires_in 0, public: true, must_revalidate: true if response.cache_control.empty?
+      return unless stale?(etag: [stat.mtime.to_i, stat.size], last_modified: stat.mtime)
+
+      send_file path,
         disposition: :inline,
         type: resource.mime_type.to_s
+    end
+
+    # A request for the current digest is cached forever. A stale digest
+    # redirects to the current one instead of 404ing: a CDN may keep
+    # serving HTML that references the old digest, and its images must
+    # keep working.
+    def send_digested_resource(resource)
+      if resource_request_path == resource.digested_request_path
+        # The URL changes with the content, so this wins over a shorter
+        # Cache-Control the app set (e.g. `expires_in` in a before_action):
+        # clear Rails' cache_control, which would otherwise be merged over
+        # the header. Set the header directly: `expires_in immutable: true`
+        # renders as `immutable=true` on Rails 7.2.
+        response.cache_control.clear
+        response.headers["Cache-Control"] = "max-age=#{DIGESTED_RESOURCE_MAX_AGE.to_i}, public, immutable"
+        send_file resource.asset.path, disposition: :inline, type: resource.mime_type.to_s
+      else
+        path = resource.digested_request_path.delete_prefix("/")
+        redirect_to url_for(controller: "/#{controller_path}", action: :show, resource_path: path, only_path: true),
+          status: :found
+      end
+    end
+
+    # Returns the resource if the request path is a digested path, current
+    # or stale. An exact match wins, so a file that is really named
+    # `logo-deadbeef.png` is served as is. The resource is looked up through
+    # `get`, so files an app hides by overriding `get` stay hidden at their
+    # digested URLs too.
+    def requested_digested_resource
+      path = resource_request_path
+      return if site.get(path)
+
+      digested = site.get_digested(path)
+      get(digested.request_path) if digested
     end
 
     # Sitepress::ResourceNotFound is handled in the default Sitepress::SiteController

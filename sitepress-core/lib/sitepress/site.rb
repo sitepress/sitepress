@@ -12,7 +12,7 @@ module Sitepress
     attr_writer :resources_pipeline
 
     extend Forwardable
-    def_delegators :resources, :get, :glob
+    def_delegators :resources, :get, :get_digested, :glob
     def_delegators :root, :dig
 
     def initialize(root_path: DEFAULT_ROOT_PATH)

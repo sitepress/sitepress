@@ -1,0 +1,10 @@
+<%# Not an index page: current_page.node is "gallery", so files next to it
+    are siblings under current_page.node.parent. site.get works from any page.
+    `&.` and `|| path` keep a missing file from raising. %>
+<% dot = "/images/dot.gif" %>
+<img id="any-page" src="<%= site.get(dot)&.digested_request_path || dot %>">
+<img id="sibling" src="<%= current_page.node.parent.get("dot.gif")&.digested_request_path %>">
+<img id="svg" src="<%= site.get("/images/icon.svg")&.digested_request_path %>">
+<% missing = "/images/missing.gif" %>
+<img id="missing" src="<%= site.get(missing)&.digested_request_path || missing %>">
+<%= image_tag site.get(dot)&.digested_request_path || dot, id: "image-tag" %>

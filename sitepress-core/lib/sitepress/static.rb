@@ -1,4 +1,5 @@
 require "mime/types"
+require "digest"
 
 module Sitepress
   # Base class for source files. A source represents a file on disk
@@ -10,6 +11,9 @@ module Sitepress
   #   source.body       # => binary content
   #
   class Static
+    # Number of hex characters of the SHA256 used in digested request paths.
+    DIGEST_LENGTH = 8
+
     attr_reader :path
 
     def initialize(path:)
@@ -26,6 +30,12 @@ module Sitepress
 
     def body
       File.binread(path)
+    end
+
+    # Short hex SHA256 of the file's bytes. Memoized; `Site#reload!` builds
+    # new sources, so a changed file gets a new digest after a reload.
+    def digest
+      @digest ||= Digest::SHA256.file(path).hexdigest[0, DIGEST_LENGTH]
     end
 
     def data

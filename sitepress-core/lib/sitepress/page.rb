@@ -51,6 +51,23 @@ module Sitepress
       @body ||= exists? ? parse_error { parser.body } : nil
     end
 
+    # MIME types of template sources. A page of one of these types, or of no
+    # known type (`.slim`, `.liquid`, ...), that isn't renderable is a
+    # template whose engine isn't installed. It gets no digest, so it never
+    # gains a digested URL or a digested copy in builds.
+    TEMPLATE_MIME_TYPES = %w[
+      text/markdown
+      text/x-web-markdown
+      text/x-haml
+    ].freeze
+    
+    # Content digest for text files such as SVG, CSS, JS and JSON; nil for
+    # template sources (see TEMPLATE_MIME_TYPES).
+    def digest
+      type = mime_type&.content_type
+      super unless type.nil? || TEMPLATE_MIME_TYPES.include?(type)
+    end
+
     # Returns the line number where the body starts in the original file.
     # Used to adjust error line numbers when frontmatter is present.
     def body_line_offset

@@ -1,0 +1,4 @@
+---
+title: Secret notes
+---
+<%= "SECRET" %>

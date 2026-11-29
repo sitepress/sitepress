@@ -71,6 +71,20 @@ module Sitepress
       File.join("/", path)
     end
 
+    # Content digest of a non-renderable resource (images, PDFs, ...), or
+    # nil for pages, whose output depends on more than their source file.
+    def digest
+      source.digest if !renderable? && source.respond_to?(:digest)
+    end
+
+    # Request path that changes with the content, e.g.
+    # `/de/foo/hero-3f9a1c2b.webp`, so it can be cached forever. Nil for
+    # renderable pages.
+    def digested_request_path
+      File.join("/", *lineage, digested_request_filename) if digest
+    end
+
+
     # The `page_url|page_path` helper in Rails uses this method to determine the URL of a resource.
     def path
       File.join(*lineage, request_filename)
@@ -191,6 +205,11 @@ module Sitepress
     def inferred_mime_type
       format_extension = format&.to_s
       MIME::Types.type_for(format_extension).first if format_extension
+    end
+
+    # Filename part of `digested_request_path`, e.g. `hero-3f9a1c2b.webp`.
+    def digested_request_filename
+      DigestedPath.filename(request_filename, digest) if digest
     end
 
     # Deals with situations, particularly in the root node and other "index" nodes, for the `request_path`

@@ -25,6 +25,34 @@ sitepress_root # Delete if you don't want your app's root page to be a content p
 
 Restart the Rails application server and point your browser to `http://127.0.0.1:3000/` and if all went well you should see a sitepress page.
 
+## Files next to pages
+
+Files in `app/content/pages` that aren't rendered (PNG, JPEG, GIF, WebP, SVG, PDF, fonts, CSS, JS, JSON, ...) are served at their path, e.g. `app/content/pages/de/foo/hero.webp` at `/de/foo/hero.webp`. Their resources also have a `digested_request_path` that changes with the file's content, so it can be cached forever:
+
+```erb
+<%# Any page: look the file up by its path in the site. %>
+<% hero = "/de/foo/hero.webp" %>
+<%= image_tag site.get(hero)&.digested_request_path || hero %>
+<%# => <img src="/de/foo/hero-3f9a1c2b.webp"> %>
+
+<%# A file next to an index page (de/foo/index.html.erb) is a child of its node. %>
+<%= image_tag current_page.node.get("hero.webp").digested_request_path %>
+
+<%# Next to any other page (de/foo/bar.html.erb) it is a sibling. %>
+<%= image_tag current_page.node.parent.get("hero.webp").digested_request_path %>
+```
+
+`site.get` returns `nil` for a missing file, so `&.digested_request_path || hero` falls back to the plain path instead of raising.
+
+- A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`, even if the app sets its own `Cache-Control`.
+- A request with an old digest redirects to the current one, so cached HTML that still references it keeps working.
+- Digested requests go through the controller's `get`, so files an app hides by overriding `get` stay hidden at their digested URLs.
+- The plain URL keeps working and is revalidated with `ETag` and `Last-Modified`. Use it for files that need a stable URL, such as a service worker, `manifest.webmanifest`, `favicon.ico` or files linked from emails.
+- Renderable pages have no digest. Neither have templates whose engine isn't installed (Markdown or Haml without a handler, files without a known MIME type such as `.slim`), so their raw source never gets a digested URL or copy.
+- Like `request_path`, `digested_request_path` is relative to the site, not to where its controller is mounted.
+- Digests are computed once per process when resources are cached (production), so restart or deploy after changing files. In development the site reloads on every request.
+- `rake sitepress:compile` writes both the plain and the digested file.
+
 ## Multiple sites in a single Rails app
 
 You can serve any number of Sitepress sites from one Rails app — for example a marketing site at `/` and an admin docs site at `/admin/docs`. Three pieces, plain Ruby:
