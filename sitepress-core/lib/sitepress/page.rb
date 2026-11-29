@@ -51,6 +51,13 @@ module Sitepress
       @body ||= exists? ? parse_error { parser.body } : nil
     end
 
+    # Pages never get a digest, so they never get a digested URL or a
+    # digested copy in builds. A page that isn't renderable may still be a
+    # template whose engine isn't installed (e.g. `.haml` without haml).
+    def digest
+      nil
+    end
+
     # Returns the line number where the body starts in the original file.
     # Used to adjust error line numbers when frontmatter is present.
     def body_line_offset

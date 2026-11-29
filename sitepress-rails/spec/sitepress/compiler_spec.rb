@@ -26,6 +26,12 @@ describe Sitepress::Compiler::Files do
       expect(File.binread(build_path.join("images/dot-#{digest}.gif"))).to eq(File.binread(source))
     end
 
+    it "writes no digested copies of text files or files without an extension" do
+      subject.compile
+      expect(Dir.glob(build_path.join("images/notes-*"))).to be_empty
+      expect(Dir.glob(build_path.join("images/NOTICE-*"))).to be_empty
+    end
+    
     it "writes a file that looks digested as a plain copy and gives it its own digested copy" do
       subject.compile
       source = Rails.root.join("app/content/pages/images/pair-0123abcd.gif")

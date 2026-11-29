@@ -27,18 +27,21 @@ Restart the Rails application server and point your browser to `http://127.0.0.1
 
 ## Files next to pages
 
-Files in `app/content/pages` without a template handler (images, PDFs, fonts, ...) are served at their path, e.g. `app/content/pages/de/foo/hero.webp` at `/de/foo/hero.webp`. Link them with `sitepress_asset_path` to get a URL that changes with the file's content and can be cached forever:
+Files in `app/content/pages` without a template handler (images, PDFs, fonts, ...) are served at their path, e.g. `app/content/pages/de/foo/hero.webp` at `/de/foo/hero.webp`. Their resources also have a `digested_request_path` that changes with the file's content, so it can be cached forever:
 
 ```erb
 <%# app/content/pages/de/foo/index.html.erb %>
-<%= image_tag sitepress_asset_path("hero.webp") %>
+<%= image_tag current_page.node.get("hero.webp").digested_request_path %>
 <%# => <img src="/de/foo/hero-3f9a1c2b.webp"> %>
+
+<%= image_tag site.get("/images/logo.png").digested_request_path %>
 ```
 
-- Relative paths resolve against the current page's file; absolute paths (`"/images/logo.png"`) against `pages/`. You can also pass a resource.
 - A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`.
 - A request with an old digest redirects to the current one, so cached HTML that still references it keeps working.
-- The plain URL keeps working and is revalidated with `ETag` and `Last-Modified`.
+- The plain URL keeps working and is revalidated with `ETag` and `Last-Modified`. Use it for files that need a stable URL, such as a service worker, `manifest.webmanifest`, `favicon.ico` or files linked from emails.
+- Only binary files (images, PDFs, fonts, ...) get a digest. Pages, text files and files without an extension have none, and their `digested_request_path` is `nil`. Such a file may be a template whose engine isn't installed, so it is never copied under a digested name either.
+- Like `request_path`, `digested_request_path` is relative to the site, not to where its controller is mounted.
 - Digests are computed once per process when resources are cached (production), so restart or deploy after changing files. In development the site reloads on every request.
 - `rake sitepress:compile` writes both the plain and the digested file.
 

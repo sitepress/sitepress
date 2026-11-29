@@ -12,8 +12,13 @@ module Sitepress
     # Returns the request path with the digest inserted.
     def self.build(request_path, digest)
       dir, basename = File.split(request_path)
-      extension = File.extname(basename)
-      File.join(dir, "#{basename.delete_suffix(extension)}-#{digest}#{extension}")
+      File.join(dir, filename(basename, digest))
+    end
+
+    # Returns the filename with the digest inserted, e.g. `hero-3f9a1c2b.webp`.
+    def self.filename(filename, digest)
+      extension = File.extname(filename)
+      "#{filename.delete_suffix(extension)}-#{digest}#{extension}"
     end
 
     # Returns `[undigested_request_path, digest]`, or nil if the path

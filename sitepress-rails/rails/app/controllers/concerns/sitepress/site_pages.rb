@@ -52,7 +52,7 @@ module Sitepress
 
     included do
       rescue_from Sitepress::ResourceNotFound, with: :resource_not_found
-      helper_method :current_page, :site, :sitepress_asset_path
+      helper_method :current_page, :site
       around_action :ensure_site_reload
 
       # Each controller is bound to one site. The default falls back to
@@ -82,19 +82,6 @@ module Sitepress
     end
 
     protected
-
-    # Returns the digested URL path of a file co-located with pages, e.g.
-    # `/images/dot-3f9a1c2b.gif`, which can be cached forever. Takes a
-    # Resource, an absolute site path (`/images/dot.gif`) or a path
-    # relative to the current page's source file (`dot.gif`). Renderable
-    # pages get their plain path. The path is generated through this
-    # controller's route, so a mount like `scope "docs"` is included.
-    # Works inside `image_tag`.
-    def sitepress_asset_path(path_or_resource)
-      resource = path_or_resource.is_a?(Sitepress::Resource) ? path_or_resource : asset_resource(path_or_resource)
-      path = resource.digested_request_path || resource.request_path
-      url_for(controller: "/#{controller_path}", action: :show, resource_path: path.delete_prefix("/"), only_path: true)
-    end
 
     # If a resource has a handler, (e.g. erb, haml, etc.) we say its "renderable" and
     # process it. If it doesn't have a handler, we treat it like its just a plain ol'
@@ -179,25 +166,6 @@ module Sitepress
     def requested_digested_resource
       path = resource_request_path
       site.get_digested(path) unless site.get(path)
-    end
-
-    # Absolute paths are looked up by request path. Relative paths are
-    # resolved on disk against the current page's source file, so they work
-    # for any mounted directory and for resources the pipeline moved.
-    def asset_resource(path)
-      path = path.to_s
-      resource =
-        if path.start_with?("/")
-          site.get(path)
-        else
-          raise ArgumentError, "sitepress_asset_path(#{path.inspect}) needs a current page to resolve a relative path" unless current_page
-
-          target = current_page.asset.path.expand_path.dirname.join(path).cleanpath
-          site.resources.find { |candidate| candidate.asset.path.expand_path == target }
-        end
-      return resource if resource
-
-      raise Sitepress::Error, "sitepress_asset_path(#{path.inspect}): no such file in the site, from page #{current_page&.request_path.inspect}"
     end
 
     # Sitepress::ResourceNotFound is handled in the default Sitepress::SiteController

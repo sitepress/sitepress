@@ -1,0 +1,3 @@
+<img id="relative" src="<%= current_page.node.get("dot.gif").digested_request_path %>">
+<img id="absolute" src="<%= site.get("/images/dot.gif").digested_request_path %>">
+<%= image_tag current_page.node.get("dot.gif").digested_request_path, id: "image-tag" %>

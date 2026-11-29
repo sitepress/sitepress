@@ -26,6 +26,7 @@ RSpec.describe "digested request paths" do
     write "about.html.erb", "<h1>About</h1>"
     write "de/foo/hero.webp", "hero-bytes"
     write "LICENSE", "license text"
+    write "notes.txt", "<%= secret %>"
     write "logo-deadbeef.png", "logo-bytes"
     write "images/dot.gif", "dot-bytes"
   end
@@ -49,15 +50,35 @@ RSpec.describe "digested request paths" do
   end
 
   describe Sitepress::Resource do
+    describe "#digested_request_filename" do
+      it "is the filename with the digest before the extension" do
+        expect(site.get("/de/foo/hero.webp").digested_request_filename).to eq("hero-#{short_digest("hero-bytes")}.webp")
+      end
+
+
+      it "is nil for renderable pages" do
+        expect(site.get("/about").digested_request_filename).to be_nil
+      end
+    end
+
     describe "#digested_request_path" do
       it "inserts the digest before the extension" do
         resource = site.get("/de/foo/hero.webp")
         expect(resource.digested_request_path).to eq("/de/foo/hero-#{short_digest("hero-bytes")}.webp")
       end
 
-      it "appends the digest to files without an extension" do
-        resource = site.get("/LICENSE")
-        expect(resource.digested_request_path).to eq("/LICENSE-#{short_digest("license text")}")
+      # Directory reads text files and files without an extension as Page
+      # sources. They may be templates whose engine isn't installed, so they
+      # never get a digested URL (or a digested copy in builds).
+      it "is nil for text files, which may be templates without a handler" do
+        expect(site.get("/notes.txt").renderable?).to be false
+        expect(site.get("/notes.txt").digest).to be_nil
+        expect(site.get("/notes.txt").digested_request_path).to be_nil
+      end
+      
+      it "is nil for files without an extension, which are read as pages" do
+        expect(site.get("/LICENSE").digest).to be_nil
+        expect(site.get("/LICENSE").digested_request_path).to be_nil
       end
 
       it "appends another digest to filenames that already end in -<hex>" do
@@ -80,10 +101,9 @@ RSpec.describe "digested request paths" do
         expect(digest).to eq("0123abcd")
       end
 
-      it "resolves files without an extension" do
-        resource, digest = site.get_digested("/LICENSE-0123abcd")
-        expect(resource).to eq(site.get("/LICENSE"))
-        expect(digest).to eq("0123abcd")
+      it "does not match text files or files without an extension" do
+        expect(site.get_digested("/LICENSE-0123abcd")).to be_nil
+        expect(site.get_digested("/notes-0123abcd.txt")).to be_nil
       end
 
       it "strips only the last digest from filenames that already end in -<hex>" do

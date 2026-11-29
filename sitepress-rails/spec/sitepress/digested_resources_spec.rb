@@ -44,12 +44,22 @@ describe "digested resource URLs", type: :request do
     expect(response.body.b).not_to eq(File.binread(Rails.root.join("app/content/pages/images/pair.gif")))
   end
 
-  it "serves files without an extension at their digested path" do
-    notice = Rails.root.join("app/content/pages/images/NOTICE")
-    get "/images/NOTICE-#{Digest::SHA256.file(notice).hexdigest[0, 8]}"
-    expect(response).to have_http_status(:ok)
-    cache_control = response.headers["Cache-Control"].split(", ")
-    expect(cache_control).to contain_exactly("public", "max-age=31536000", "immutable")
+  # Text files and files without an extension are Page sources. One that
+  # isn't renderable may be a template whose engine isn't installed (here
+  # `.md`: the dummy app has no Markdown handler), so it must never get a
+  # digested URL.
+  %w[images/notes.md images/NOTICE].each do |file|
+    it "gives #{file} no digested URL" do
+      digest = Digest::SHA256.file(Rails.root.join("app/content/pages", file)).hexdigest[0, 8]
+      digested = Sitepress::DigestedPath.build("/#{file}", digest)
+      expect(Sitepress.site.get("/#{file}").digested_request_path).to be_nil
+      begin
+        get digested
+        expect(response).to have_http_status(:not_found)
+      rescue ActionController::RoutingError
+        # Not routed, as expected.
+      end
+    end
   end
 
   it "keeps serving the undigested URL with revalidation headers" do
@@ -99,54 +109,17 @@ describe "digested resource URLs", type: :request do
     end
   end
 
-  describe "sitepress_asset_path" do
-    # A controller instance with a request, as during a page render.
-    def site_controller(path = "/hi")
-      Sitepress::SiteController.new.tap do |controller|
-        controller.set_request! ActionDispatch::Request.new(Rack::MockRequest.env_for(path))
-      end
-    end
-
-    it "resolves relative and absolute paths to digested URLs under the site's mount, also inside image_tag" do
-      badge = Rails.root.join("app/content/secondary/pages/images/badge.gif")
-      badge_path = "/secondary/images/badge-#{Digest::SHA256.file(badge).hexdigest[0, 8]}.gif"
-
-      get "/secondary/images/gallery"
+  describe "linking from a page" do
+    # Pages reach the digested URL through the objects they already have:
+    # `current_page.node.get(...)` for files next to the page and
+    # `site.get(...)` for any file in the site.
+    it "renders digested URLs via current_page and site, also inside image_tag" do
+      get "/images"
       expect(response).to have_http_status(:ok)
       body = Nokogiri::HTML(response.body)
-      expect(body.at_css("#relative")["src"]).to eq(badge_path)
-      expect(body.at_css("#absolute")["src"]).to eq(badge_path)
-      expect(body.at_css("#image-tag")["src"]).to eq(badge_path)
-      expect(body.at_css("#page")["href"]).to eq("/secondary/welcome")
-    end
-
-    it "resolves ../ paths against the current page's directory" do
-      badge = Rails.root.join("app/content/secondary/pages/images/badge.gif")
-      get "/secondary/docs/page"
-      expect(response).to have_http_status(:ok)
-      expect(Nokogiri::HTML(response.body).at_css("#up")["src"])
-        .to eq("/secondary/images/badge-#{Digest::SHA256.file(badge).hexdigest[0, 8]}.gif")
-    end
-
-    it "accepts a resource" do
-      resource = Sitepress.site.get("/images/dot.gif")
-      expect(site_controller.send(:sitepress_asset_path, resource)).to eq(digested_path)
-    end
-
-    it "returns the plain path for renderable pages" do
-      expect(site_controller.send(:sitepress_asset_path, "/hi")).to eq("/hi")
-    end
-
-    it "raises a non-404 error naming the path and page for a path that isn't in the site" do
-      controller = site_controller
-      controller.instance_variable_set(:@current_resource, Sitepress.site.get("/hi"))
-      expect { controller.send(:sitepress_asset_path, "/images/missing.gif") }
-        .to raise_exception(Sitepress::Error, %r{/images/missing\.gif.*/hi}) { |e| expect(e).not_to be_a(Sitepress::ResourceNotFound) }
-    end
-
-    it "raises for a relative path outside a page" do
-      expect { site_controller.send(:sitepress_asset_path, "dot.gif") }
-        .to raise_exception(ArgumentError)
+      expect(body.at_css("#relative")["src"]).to eq(digested_path)
+      expect(body.at_css("#absolute")["src"]).to eq(digested_path)
+      expect(body.at_css("#image-tag")["src"]).to eq(digested_path)
     end
   end
 end

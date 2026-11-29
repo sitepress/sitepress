@@ -81,7 +81,13 @@ module Sitepress
     # `/de/foo/hero-3f9a1c2b.webp`, so it can be cached forever. Nil for
     # renderable pages.
     def digested_request_path
-      DigestedPath.build(request_path, digest) if digest
+      File.join("/", *lineage, digested_request_filename) if digest
+    end
+
+    # Filename part of `digested_request_path`, e.g. `hero-3f9a1c2b.webp`.
+    # The compiler writes the digested copy under this name.
+    def digested_request_filename
+      DigestedPath.filename(request_filename, digest) if digest
     end
 
     # The `page_url|page_path` helper in Rails uses this method to determine the URL of a resource.

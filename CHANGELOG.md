@@ -4,14 +4,14 @@
 
 ### New Features
 
-- **Digested, cache-forever URLs for files in `pages/`.** Images, PDFs, fonts and other files without a template handler can now be linked with a URL that changes with their content:
+- **Digested, cache-forever URLs for files in `pages/`.** Images, PDFs, fonts and other files without a template handler now have a URL that changes with their content:
 
   ```erb
-  <%= image_tag sitepress_asset_path("hero.webp") %>
+  <%= image_tag current_page.node.get("hero.webp").digested_request_path %>
   <%# => <img src="/de/foo/hero-3f9a1c2b.webp"> %>
   ```
 
-  `sitepress_asset_path` takes a path relative to the current page's file, an absolute site path, or a resource, and includes the mount path of the site's controller. A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`. A request with an old digest redirects (302) to the current one, so HTML that a CDN still serves keeps its images working. The plain URL keeps working with `ETag`/`Last-Modified` revalidation. `Compiler::Files` writes both the plain and the digested file. The route constraint routes digested paths to the controller. New core API: `Sitepress::DigestedPath`, `Sitepress::Static#digest`, `Sitepress::Resource#digest`, `Sitepress::Resource#digested_request_path` and `Sitepress::Site#get_digested`. Renderable pages never get a digest.
+  A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`. A request with an old digest redirects (302) to the current one, so HTML that a CDN still serves keeps its images working. The plain URL keeps working with `ETag`/`Last-Modified` revalidation, for files that need a stable URL. `Compiler::Files` writes both the plain and the digested file. The route constraint routes digested paths to the controller. New API: `Sitepress::Static#digest`, `Sitepress::Resource#digest`, `#digested_request_path`, `#digested_request_filename` and `Sitepress::Site#get_digested`. Only binary sources (`Static`, `Image`) get a digest: pages, text files and files without an extension never do, since one that isn't renderable may be a template whose engine isn't installed.
 
 ### Improvements
 
