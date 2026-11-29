@@ -4,11 +4,11 @@
 
 ### Bug Fixes
 
-- **Assets of sites registered via `Sitepress.sites` resolve like the default site's.** The engine used to add a registered site's `assets/` directory itself to `config.assets.paths`, so `app/content/admin_docs/assets/stylesheets/docs.css` was only reachable through Propshaft as `stylesheets/docs.css`. It now adds each subdirectory, mirroring how the default site registers through `app/assets`, so `stylesheet_link_tag "docs"` works.
+- **Assets of sites registered via `Sitepress.sites` resolve like the default site's.** The engine used to add a registered site's `assets/` directory itself to `config.assets.paths`, so `app/content/admin_docs/assets/stylesheets/docs.css` was only reachable through Propshaft as `stylesheets/docs.css`. It now adds each subdirectory, mirroring how the default site registers through `app/assets`, so `stylesheet_link_tag "docs"` works. If you referenced a registered site's assets with the subdirectory prefix (`stylesheets/docs.css`), or kept files directly in its `assets/` directory, drop the prefix or move the files into a subdirectory.
 
 ### Improvements
 
-- **Asset pipeline coverage and docs.** New specs cover default-site and registered-site assets being resolved and served through Propshaft. The sitepress-rails README documents how `app/content/assets` works with Propshaft and importmap. The standalone site template now says its assets are fingerprinted by Propshaft.
+- **Asset pipeline docs.** The sitepress-rails README documents how `app/content/assets` works with Propshaft and importmap. The standalone site template now says its assets are fingerprinted by Propshaft.
 
 ## 5.0.0.beta4
 

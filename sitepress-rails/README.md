@@ -36,7 +36,7 @@ Put stylesheets, images, and scripts in subdirectories of `app/content/assets`, 
 
 With Propshaft, the Rails 8 default, this works out of the box: assets are served in development and fingerprinted by `bin/rails assets:precompile`. Importmap pins work the same way, so `pin "site"` in `config/importmap.rb` picks up `app/content/assets/javascripts/site.js`.
 
-Sites registered via `Sitepress.sites` get the same treatment for their own `assets` directory.
+Sites registered via `Sitepress.sites` get the same treatment for their own `assets` directory. All sites share one asset namespace with the app, so give each site's files distinct names.
 
 ## Multiple sites in a single Rails app
 
