@@ -47,7 +47,10 @@ module Sitepress
       return unless path
 
       resource = get(path)
-      [resource, digest] if resource&.digest
+      # Only the canonical digested path matches, not aliases of it.
+      return unless resource&.digest && DigestedPath.build(resource.request_path, digest) == request_path
+
+      [resource, digest]
     end
 
     def reload!

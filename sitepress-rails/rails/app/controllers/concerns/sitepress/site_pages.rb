@@ -12,6 +12,9 @@ module Sitepress
     # Default root path of resources.
     ROOT_RESOURCE_PATH = "".freeze
 
+    # Seconds a file requested with its current digest may be cached.
+    DIGESTED_RESOURCE_MAX_AGE = 365.days
+
     extend ActiveSupport::Concern
 
     # Lazy default + view-path injection for the controller's bound site.
@@ -79,9 +82,6 @@ module Sitepress
     end
 
     protected
-
-    # Seconds a file requested with its current digest may be cached.
-    DIGESTED_RESOURCE_MAX_AGE = 365.days
 
     # Returns the digested URL path of a file co-located with pages, e.g.
     # `/images/dot-3f9a1c2b.gif`, which can be cached forever. Takes a
@@ -164,14 +164,12 @@ module Sitepress
       if requested_digest == resource.digest
         # Set the header directly: `expires_in immutable: true` renders
         # as `immutable=true` on Rails 7.2.
-        response.headers["Cache-Control"] = "public, max-age=#{DIGESTED_RESOURCE_MAX_AGE.to_i}, immutable"
+        response.headers["Cache-Control"] = "max-age=#{DIGESTED_RESOURCE_MAX_AGE.to_i}, public, immutable"
         send_file resource.asset.path, disposition: :inline, type: resource.mime_type.to_s
       else
-        # Swap only the last segment so a mount path like /admin/docs stays.
-        # Collapse leading slashes so the location can't become a
-        # protocol-relative URL to another host.
-        location = request.path.sub(%r{[^/]*\z}, File.basename(resource.digested_request_path))
-        redirect_to location.sub(%r{\A/+}, "/"), status: :found
+        path = resource.digested_request_path.delete_prefix("/")
+        redirect_to url_for(controller: "/#{controller_path}", action: :show, resource_path: path, only_path: true),
+          status: :found
       end
     end
 
@@ -183,15 +181,23 @@ module Sitepress
       site.get_digested(path) unless site.get(path)
     end
 
+    # Absolute paths are looked up by request path. Relative paths are
+    # resolved on disk against the current page's source file, so they work
+    # for any mounted directory and for resources the pipeline moved.
     def asset_resource(path)
       path = path.to_s
-      unless path.start_with?("/")
-        raise ArgumentError, "sitepress_asset_path(#{path.inspect}) needs a current page to resolve a relative path" unless current_page
+      resource =
+        if path.start_with?("/")
+          site.get(path)
+        else
+          raise ArgumentError, "sitepress_asset_path(#{path.inspect}) needs a current page to resolve a relative path" unless current_page
 
-        page_dir = current_page.asset.path.dirname.expand_path.relative_path_from(site.pages_path.expand_path)
-        path = File.expand_path(path, File.join("/", page_dir.to_s))
-      end
-      get(path)
+          target = current_page.asset.path.expand_path.dirname.join(path).cleanpath
+          site.resources.find { |candidate| candidate.asset.path.expand_path == target }
+        end
+      return resource if resource
+
+      raise Sitepress::Error, "sitepress_asset_path(#{path.inspect}): no such file in the site, from page #{current_page&.request_path.inspect}"
     end
 
     # Sitepress::ResourceNotFound is handled in the default Sitepress::SiteController

@@ -27,6 +27,7 @@ RSpec.describe "digested request paths" do
     write "de/foo/hero.webp", "hero-bytes"
     write "LICENSE", "license text"
     write "logo-deadbeef.png", "logo-bytes"
+    write "images/dot.gif", "dot-bytes"
   end
 
   after { FileUtils.rm_rf(root) }
@@ -102,6 +103,18 @@ RSpec.describe "digested request paths" do
         expect(site.get_digested("/de/foo/hero-0123ABCD.webp")).to be_nil
       end
 
+      it "only matches the canonical digested path, not aliases of it" do
+        expect(site.get_digested("/images/dot-0123abcd.gif")).not_to be_nil
+        expect(site.get_digested("/images/dot.gif-0123abcd")).to be_nil
+        expect(site.get_digested("/images/./dot-0123abcd.gif")).to be_nil
+      end
+
+      it "is nil for digests that are too short or too long, or a missing name" do
+        expect(site.get_digested("/de/foo/hero-0123abc.webp")).to be_nil
+        expect(site.get_digested("/de/foo/hero-0123abcde.webp")).to be_nil
+        expect(site.get_digested("/-0123abcd.png")).to be_nil
+      end
+
       it "is nil when the undigested resource doesn't exist" do
         expect(site.get_digested("/de/foo/missing-0123abcd.webp")).to be_nil
       end
@@ -115,6 +128,15 @@ RSpec.describe "digested request paths" do
         after_digest = site.get("/de/foo/hero.webp").digest
         expect(after_digest).not_to eq(before_digest)
         expect(after_digest).to eq(short_digest("new-hero-bytes"))
+      end
+    end
+  end
+
+  describe Sitepress::DigestedPath do
+    ["/a/archive.tar.gz", "/.hidden", "/v1.2-beta/x.png", "/LICENSE", "/de/foo/hero.webp"].each do |path|
+      it "parses what it builds for #{path}" do
+        built = Sitepress::DigestedPath.build(path, "0123abcd")
+        expect(Sitepress::DigestedPath.parse(built)).to eq([path, "0123abcd"])
       end
     end
   end

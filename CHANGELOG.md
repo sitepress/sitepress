@@ -11,7 +11,7 @@
   <%# => <img src="/de/foo/hero-3f9a1c2b.webp"> %>
   ```
 
-  `sitepress_asset_path` takes a path relative to the current page's file, an absolute site path, or a resource, and includes the mount path of the site's controller. A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`. A request with an old digest redirects (302) to the current one, so HTML that a CDN still serves keeps its images working. The plain URL keeps working with `ETag`/`Last-Modified` revalidation. `Compiler::Files` writes both the plain and the digested file. New core API: `Sitepress::Static#digest`, `Sitepress::Resource#digest`, `Sitepress::Resource#digested_request_path` and `Sitepress::Site#get_digested`. Renderable pages never get a digest.
+  `sitepress_asset_path` takes a path relative to the current page's file, an absolute site path, or a resource, and includes the mount path of the site's controller. A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`. A request with an old digest redirects (302) to the current one, so HTML that a CDN still serves keeps its images working. The plain URL keeps working with `ETag`/`Last-Modified` revalidation. `Compiler::Files` writes both the plain and the digested file. The route constraint routes digested paths to the controller. New core API: `Sitepress::DigestedPath`, `Sitepress::Static#digest`, `Sitepress::Resource#digest`, `Sitepress::Resource#digested_request_path` and `Sitepress::Site#get_digested`. Renderable pages never get a digest.
 
 ### Improvements
 

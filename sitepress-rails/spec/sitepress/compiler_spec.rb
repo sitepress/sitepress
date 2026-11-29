@@ -26,9 +26,12 @@ describe Sitepress::Compiler::Files do
       expect(File.binread(build_path.join("images/dot-#{digest}.gif"))).to eq(File.binread(source))
     end
 
-    it "does not write digested copies of renderable pages" do
+    it "writes a file that looks digested as a plain copy and gives it its own digested copy" do
       subject.compile
-      expect(Dir.glob(build_path.join("hi-*"))).to be_empty
+      source = Rails.root.join("app/content/pages/images/pair-0123abcd.gif")
+      digest = Digest::SHA256.file(source).hexdigest[0, 8]
+      expect(File.binread(build_path.join("images/pair-0123abcd.gif"))).to eq(File.binread(source))
+      expect(File.binread(build_path.join("images/pair-0123abcd-#{digest}.gif"))).to eq(File.binread(source))
     end
   end
 end

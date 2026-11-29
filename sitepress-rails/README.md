@@ -39,6 +39,7 @@ Files in `app/content/pages` without a template handler (images, PDFs, fonts, ..
 - A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`.
 - A request with an old digest redirects to the current one, so cached HTML that still references it keeps working.
 - The plain URL keeps working and is revalidated with `ETag` and `Last-Modified`.
+- Digests are computed once per process when resources are cached (production), so restart or deploy after changing files. In development the site reloads on every request.
 - `rake sitepress:compile` writes both the plain and the digested file.
 
 ## Multiple sites in a single Rails app

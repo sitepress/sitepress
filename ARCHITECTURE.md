@@ -9,7 +9,7 @@ Sitepress separates **file concerns** from **web-serving concerns** through two 
 Sources represent files on disk. They use `Pathname` for simple file operations and know nothing about web serving, handlers, or URL paths.
 
 **Source classes:**
-- `Static` - Base class for all sources. Provides `path`, `body`, `data`, `mime_type`, `exists?`
+- `Static` - Base class for all sources. Provides `path`, `body`, `data`, `mime_type`, `digest`, `exists?`
 - `Image` - Extends Static with image dimensions (`width`, `height`) via fastimage
 - `Page` - Extends Static with frontmatter parsing (`data`, `body` from YAML frontmatter)
 

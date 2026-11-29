@@ -33,7 +33,23 @@ describe "digested resource URLs", type: :request do
   it "redirects a stale digest to the current digested URL" do
     get "/images/dot-0123abcd.gif"
     expect(response).to have_http_status(:found)
+    expect([nil, "www.example.com"]).to include(URI(response.location).host)
     expect(URI(response.location).path).to eq(digested_path)
+  end
+
+  it "serves a file that is really named like a digested path as is" do
+    get "/images/pair-0123abcd.gif"
+    expect(response).to have_http_status(:ok)
+    expect(response.body.b).to eq(File.binread(Rails.root.join("app/content/pages/images/pair-0123abcd.gif")))
+    expect(response.body.b).not_to eq(File.binread(Rails.root.join("app/content/pages/images/pair.gif")))
+  end
+
+  it "serves files without an extension at their digested path" do
+    notice = Rails.root.join("app/content/pages/images/NOTICE")
+    get "/images/NOTICE-#{Digest::SHA256.file(notice).hexdigest[0, 8]}"
+    expect(response).to have_http_status(:ok)
+    cache_control = response.headers["Cache-Control"].split(", ")
+    expect(cache_control).to contain_exactly("public", "max-age=31536000", "immutable")
   end
 
   it "keeps serving the undigested URL with revalidation headers" do
@@ -44,14 +60,10 @@ describe "digested resource URLs", type: :request do
   end
 
   it "does not treat a renderable page as digested" do
-    # Depending on the Rails version an unmatched route raises or 404s,
-    # like in multi_site_integration_spec.rb.
-    begin
-      get "/hi-0123abcd"
-      expect(response).to have_http_status(:not_found)
-    rescue ActionController::RoutingError
-      # Not routed, as expected.
-    end
+    constraint = Sitepress::RouteConstraint.new(site: Sitepress.site)
+    request = ->(path) { ActionDispatch::Request.new(Rack::MockRequest.env_for(path)) }
+    expect(constraint.matches?(request.call("/hi-0123abcd"))).to be(false)
+    expect(constraint.matches?(request.call(digested_path))).to be(true)
   end
 
   it "keeps the mount path when redirecting a stale digest of a registered site" do
@@ -59,6 +71,7 @@ describe "digested resource URLs", type: :request do
     badge_digest = Digest::SHA256.file(badge).hexdigest[0, 8]
     get "/secondary/images/badge-0123abcd.gif"
     expect(response).to have_http_status(:found)
+    expect([nil, "www.example.com"]).to include(URI(response.location).host)
     expect(URI(response.location).path).to eq("/secondary/images/badge-#{badge_digest}.gif")
   end
 
@@ -107,6 +120,14 @@ describe "digested resource URLs", type: :request do
       expect(body.at_css("#page")["href"]).to eq("/secondary/welcome")
     end
 
+    it "resolves ../ paths against the current page's directory" do
+      badge = Rails.root.join("app/content/secondary/pages/images/badge.gif")
+      get "/secondary/docs/page"
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).at_css("#up")["src"])
+        .to eq("/secondary/images/badge-#{Digest::SHA256.file(badge).hexdigest[0, 8]}.gif")
+    end
+
     it "accepts a resource" do
       resource = Sitepress.site.get("/images/dot.gif")
       expect(site_controller.send(:sitepress_asset_path, resource)).to eq(digested_path)
@@ -116,9 +137,11 @@ describe "digested resource URLs", type: :request do
       expect(site_controller.send(:sitepress_asset_path, "/hi")).to eq("/hi")
     end
 
-    it "raises for a path that isn't in the site" do
-      expect { site_controller.send(:sitepress_asset_path, "/images/missing.gif") }
-        .to raise_exception(Sitepress::ResourceNotFound)
+    it "raises a non-404 error naming the path and page for a path that isn't in the site" do
+      controller = site_controller
+      controller.instance_variable_set(:@current_resource, Sitepress.site.get("/hi"))
+      expect { controller.send(:sitepress_asset_path, "/images/missing.gif") }
+        .to raise_exception(Sitepress::Error, %r{/images/missing\.gif.*/hi}) { |e| expect(e).not_to be_a(Sitepress::ResourceNotFound) }
     end
 
     it "raises for a relative path outside a page" do
