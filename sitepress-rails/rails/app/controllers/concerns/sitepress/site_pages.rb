@@ -149,8 +149,12 @@ module Sitepress
     # keep working.
     def send_digested_resource(resource)
       if resource_request_path == resource.digested_request_path
-        # Set the header directly: `expires_in immutable: true` renders
-        # as `immutable=true` on Rails 7.2.
+        # The URL changes with the content, so this wins over a shorter
+        # Cache-Control the app set (e.g. `expires_in` in a before_action):
+        # clear Rails' cache_control, which would otherwise be merged over
+        # the header. Set the header directly: `expires_in immutable: true`
+        # renders as `immutable=true` on Rails 7.2.
+        response.cache_control.clear
         response.headers["Cache-Control"] = "max-age=#{DIGESTED_RESOURCE_MAX_AGE.to_i}, public, immutable"
         send_file resource.asset.path, disposition: :inline, type: resource.mime_type.to_s
       else

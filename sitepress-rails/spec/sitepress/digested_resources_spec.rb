@@ -30,6 +30,16 @@ describe "digested resource URLs", type: :request do
     expect(cache_control).to contain_exactly("public", "max-age=31536000", "immutable")
   end
 
+  # CachedController (dummy app, mounted at /cached) sets a one-hour
+  # Cache-Control before Sitepress runs. A matching digest still gets the
+  # long one: its URL changes with the content, so it never serves stale
+  # bytes, and the app's shorter window must not win there.
+  it "sends the immutable header for a matching digest even if the app set its own Cache-Control" do
+    get "/cached#{digested_path}"
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["Cache-Control"]).to eq("max-age=31536000, public, immutable")
+  end
+
   it "redirects a stale digest to the current digested URL" do
     get "/images/dot-0123abcd.gif"
     expect(response).to have_http_status(:found)
