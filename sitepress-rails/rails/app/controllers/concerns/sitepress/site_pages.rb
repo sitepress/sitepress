@@ -122,13 +122,14 @@ module Sitepress
     # changes, so they can't be cached forever. Send ETag and Last-Modified
     # so browsers and CDNs can revalidate with a cheap 304 Not Modified
     # instead of downloading the file again. Files in pages/ are public
-    # site content, so shared caches may store them too. The ETag leaves out
-    # the path, so it survives deploys into a new release directory.
+    # site content, so shared caches may store them too, unless the app
+    # already set its own Cache-Control. The ETag leaves out the path, so it
+    # survives deploys into a new release directory.
     def send_binary_resource(resource)
       path = resource.asset.path
       stat = File.stat(path)
-      expires_in 0, public: true, must_revalidate: true
-      return unless stale?(etag: [stat.mtime.to_i, stat.size], last_modified: stat.mtime, public: true)
+      expires_in 0, public: true, must_revalidate: true if response.cache_control.empty?
+      return unless stale?(etag: [stat.mtime.to_i, stat.size], last_modified: stat.mtime)
 
       send_file path,
         disposition: :inline,

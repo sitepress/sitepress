@@ -73,4 +73,21 @@ describe "serving non-renderable resources", type: :request do
     end
     expect(response.headers["ETag"]).to eq(etag)
   end
+
+  context "when the app already set Cache-Control" do
+    # CachedController sets `expires_in 1.hour, public: true` in a before_action.
+    let(:path) { "/cached/images/dot.gif" }
+
+    it "keeps the app's Cache-Control" do
+      get path
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Cache-Control"]).to eq("max-age=3600, public")
+    end
+
+    it "still answers 304 Not Modified to a matching If-None-Match" do
+      get path
+      get path, headers: { "If-None-Match" => response.headers["ETag"] }
+      expect(response).to have_http_status(:not_modified)
+    end
+  end
 end

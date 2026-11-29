@@ -4,7 +4,7 @@
 
 ### Improvements
 
-- **Conditional GET for files served from `pages/`.** Files without a template handler (images, PDFs, fonts, ...) are now sent with `ETag` and `Last-Modified` headers, and a matching `If-None-Match` or `If-Modified-Since` gets a `304 Not Modified` instead of the whole file. They are marked `Cache-Control: max-age=0, public, must-revalidate`, so shared caches and CDNs may store them and revalidate. Previously they were sent with `Cache-Control: no-cache` and no validators, so every view downloaded them again.
+- **Conditional GET for files served from `pages/`.** Files without a template handler (images, PDFs, fonts, ...) are now sent with `ETag` and `Last-Modified` headers, and a matching `If-None-Match` or `If-Modified-Since` gets a `304 Not Modified` instead of the whole file. Unless the app already set a `Cache-Control`, they are marked `max-age=0, public, must-revalidate`, so shared caches and CDNs may store them and revalidate. Previously they were sent with `Cache-Control: no-cache` and no validators, so every view downloaded them again.
 
 ## 5.0.0.beta4
 
