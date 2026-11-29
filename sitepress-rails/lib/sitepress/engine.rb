@@ -87,9 +87,18 @@ module Sitepress
       }
 
       register_assets_late = ->(path) {
-        # Propshaft reads config.assets.paths lazily, so adding here
-        # works for both dev and production precompile.
-        app.config.assets.paths << path.to_s if app.config.respond_to?(:assets)
+        next unless path.exist? && app.config.respond_to?(:assets)
+
+        # Register each subdirectory (stylesheets, images, ...), not the
+        # assets root, so logical names match the default site, which
+        # goes through the `app/assets` path and its `*` glob:
+        # `assets/stylesheets/docs.css` resolves as `docs.css`, not
+        # `stylesheets/docs.css`. Propshaft reads config.assets.paths
+        # after this initializer, so this works for dev serving and
+        # production precompile.
+        path.children.select(&:directory?).sort.each do |dir|
+          app.config.assets.paths << dir.to_s
+        end
       }
 
       Sitepress.configuration.sites.each do |site|
