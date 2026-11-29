@@ -1,0 +1,121 @@
+require "spec_helper"
+require "tmpdir"
+require "fileutils"
+require "digest"
+
+# Digested request paths give files co-located with pages (images, PDFs,
+# fonts, ...) a URL that changes with their content, so they can be cached
+# forever. Renderable pages never get one.
+RSpec.describe "digested request paths" do
+  let(:root) { Pathname.new(Dir.mktmpdir) }
+  let(:site) { Sitepress::Site.new(root_path: root) }
+
+  def write(path, content)
+    file = root.join("pages", path)
+    FileUtils.mkdir_p(file.dirname)
+    File.binwrite(file, content)
+    file
+  end
+
+  def short_digest(content)
+    Digest::SHA256.hexdigest(content)[0, 8]
+  end
+
+  before do
+    write "index.html.erb", "<h1>Home</h1>"
+    write "about.html.erb", "<h1>About</h1>"
+    write "de/foo/hero.webp", "hero-bytes"
+    write "LICENSE", "license text"
+    write "logo-deadbeef.png", "logo-bytes"
+  end
+
+  after { FileUtils.rm_rf(root) }
+
+  describe Sitepress::Static do
+    describe "#digest" do
+      it "is the first 8 hex characters of the SHA256 of the file" do
+        source = Sitepress::Static.new(path: root.join("pages/de/foo/hero.webp"))
+        expect(source.digest).to eq(short_digest("hero-bytes"))
+      end
+
+      it "is memoized" do
+        source = Sitepress::Static.new(path: root.join("pages/de/foo/hero.webp"))
+        digest = source.digest
+        write "de/foo/hero.webp", "changed"
+        expect(source.digest).to eq(digest)
+      end
+    end
+  end
+
+  describe Sitepress::Resource do
+    describe "#digested_request_path" do
+      it "inserts the digest before the extension" do
+        resource = site.get("/de/foo/hero.webp")
+        expect(resource.digested_request_path).to eq("/de/foo/hero-#{short_digest("hero-bytes")}.webp")
+      end
+
+      it "appends the digest to files without an extension" do
+        resource = site.get("/LICENSE")
+        expect(resource.digested_request_path).to eq("/LICENSE-#{short_digest("license text")}")
+      end
+
+      it "appends another digest to filenames that already end in -<hex>" do
+        resource = site.get("/logo-deadbeef.png")
+        expect(resource.digested_request_path).to eq("/logo-deadbeef-#{short_digest("logo-bytes")}.png")
+      end
+
+      it "is nil for renderable pages" do
+        expect(site.get("/about").digested_request_path).to be_nil
+        expect(site.get("/about").digest).to be_nil
+      end
+    end
+  end
+
+  describe Sitepress::Site do
+    describe "#get_digested" do
+      it "resolves a digested path to the resource and the requested digest" do
+        resource, digest = site.get_digested("/de/foo/hero-0123abcd.webp")
+        expect(resource).to eq(site.get("/de/foo/hero.webp"))
+        expect(digest).to eq("0123abcd")
+      end
+
+      it "resolves files without an extension" do
+        resource, digest = site.get_digested("/LICENSE-0123abcd")
+        expect(resource).to eq(site.get("/LICENSE"))
+        expect(digest).to eq("0123abcd")
+      end
+
+      it "strips only the last digest from filenames that already end in -<hex>" do
+        resource, digest = site.get_digested("/logo-deadbeef-0123abcd.png")
+        expect(resource).to eq(site.get("/logo-deadbeef.png"))
+        expect(digest).to eq("0123abcd")
+      end
+
+      it "does not match renderable pages whose path looks digested" do
+        expect(site.get_digested("/about-0123abcd")).to be_nil
+        expect(site.get_digested("/about-0123abcd.html")).to be_nil
+      end
+
+      it "is nil for paths without a digest" do
+        expect(site.get_digested("/de/foo/hero.webp")).to be_nil
+        expect(site.get_digested("/de/foo/hero-xyz.webp")).to be_nil
+        expect(site.get_digested("/de/foo/hero-0123ABCD.webp")).to be_nil
+      end
+
+      it "is nil when the undigested resource doesn't exist" do
+        expect(site.get_digested("/de/foo/missing-0123abcd.webp")).to be_nil
+      end
+    end
+
+    describe "#reload!" do
+      it "recomputes digests after a file changes" do
+        before_digest = site.get("/de/foo/hero.webp").digest
+        write "de/foo/hero.webp", "new-hero-bytes"
+        site.reload!
+        after_digest = site.get("/de/foo/hero.webp").digest
+        expect(after_digest).not_to eq(before_digest)
+        expect(after_digest).to eq(short_digest("new-hero-bytes"))
+      end
+    end
+  end
+end

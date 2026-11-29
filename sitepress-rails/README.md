@@ -25,6 +25,22 @@ sitepress_root # Delete if you don't want your app's root page to be a content p
 
 Restart the Rails application server and point your browser to `http://127.0.0.1:3000/` and if all went well you should see a sitepress page.
 
+## Files next to pages
+
+Files in `app/content/pages` without a template handler (images, PDFs, fonts, ...) are served at their path, e.g. `app/content/pages/de/foo/hero.webp` at `/de/foo/hero.webp`. Link them with `sitepress_asset_path` to get a URL that changes with the file's content and can be cached forever:
+
+```erb
+<%# app/content/pages/de/foo/index.html.erb %>
+<%= image_tag sitepress_asset_path("hero.webp") %>
+<%# => <img src="/de/foo/hero-3f9a1c2b.webp"> %>
+```
+
+- Relative paths resolve against the current page's file; absolute paths (`"/images/logo.png"`) against `pages/`. You can also pass a resource.
+- A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`.
+- A request with an old digest redirects to the current one, so cached HTML that still references it keeps working.
+- The plain URL keeps working and is revalidated with `ETag` and `Last-Modified`.
+- `rake sitepress:compile` writes both the plain and the digested file.
+
 ## Multiple sites in a single Rails app
 
 You can serve any number of Sitepress sites from one Rails app — for example a marketing site at `/` and an admin docs site at `/admin/docs`. Three pieces, plain Ruby:

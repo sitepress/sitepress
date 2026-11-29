@@ -1,6 +1,7 @@
 require "spec_helper"
 require "tmpdir"
 require "fileutils"
+require "digest"
 
 describe Sitepress::Compiler::Files do
   let(:site) { Sitepress.site }
@@ -15,6 +16,19 @@ describe Sitepress::Compiler::Files do
       subject.compile
       # 4 pages plus the images/ directory holding pages/images/dot.gif.
       expect(Dir.glob(build_path.join("**")).size).to eql(5)
+    end
+
+    it "writes non-renderable files at their plain and digested paths" do
+      subject.compile
+      source = Rails.root.join("app/content/pages/images/dot.gif")
+      digest = Digest::SHA256.file(source).hexdigest[0, 8]
+      expect(File.binread(build_path.join("images/dot.gif"))).to eq(File.binread(source))
+      expect(File.binread(build_path.join("images/dot-#{digest}.gif"))).to eq(File.binread(source))
+    end
+
+    it "does not write digested copies of renderable pages" do
+      subject.compile
+      expect(Dir.glob(build_path.join("hi-*"))).to be_empty
     end
   end
 end

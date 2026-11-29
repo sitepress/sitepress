@@ -16,6 +16,7 @@ module Sitepress
   autoload :Asset,                "sitepress/page"       # Backwards compatibility
   autoload :AssetNodeMapper,      "sitepress/directory"  # Backwards compatibility
   autoload :AssetPaths,           "sitepress/asset_paths"
+  autoload :DigestedPath,         "sitepress/digested_path"
   autoload :Directory,            "sitepress/directory"
   autoload :Data,                 "sitepress/data"
   autoload :Image,                "sitepress/image"

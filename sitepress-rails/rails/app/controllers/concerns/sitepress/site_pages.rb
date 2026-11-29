@@ -49,7 +49,7 @@ module Sitepress
 
     included do
       rescue_from Sitepress::ResourceNotFound, with: :resource_not_found
-      helper_method :current_page, :site
+      helper_method :current_page, :site, :sitepress_asset_path
       around_action :ensure_site_reload
 
       # Each controller is bound to one site. The default falls back to
@@ -71,10 +71,30 @@ module Sitepress
     # Public method that is primarily called by Rails to display the page. This should
     # be hooked up to the Rails routes file.
     def show
-      render_resource requested_resource
+      if (digested = requested_digested_resource)
+        send_digested_resource(*digested)
+      else
+        render_resource requested_resource
+      end
     end
 
     protected
+
+    # Seconds a file requested with its current digest may be cached.
+    DIGESTED_RESOURCE_MAX_AGE = 365.days
+
+    # Returns the digested URL path of a file co-located with pages, e.g.
+    # `/images/dot-3f9a1c2b.gif`, which can be cached forever. Takes a
+    # Resource, an absolute site path (`/images/dot.gif`) or a path
+    # relative to the current page's source file (`dot.gif`). Renderable
+    # pages get their plain path. The path is generated through this
+    # controller's route, so a mount like `scope "docs"` is included.
+    # Works inside `image_tag`.
+    def sitepress_asset_path(path_or_resource)
+      resource = path_or_resource.is_a?(Sitepress::Resource) ? path_or_resource : asset_resource(path_or_resource)
+      path = resource.digested_request_path || resource.request_path
+      url_for(controller: "/#{controller_path}", action: :show, resource_path: path.delete_prefix("/"), only_path: true)
+    end
 
     # If a resource has a handler, (e.g. erb, haml, etc.) we say its "renderable" and
     # process it. If it doesn't have a handler, we treat it like its just a plain ol'
@@ -134,6 +154,44 @@ module Sitepress
       send_file path,
         disposition: :inline,
         type: resource.mime_type.to_s
+    end
+
+    # A request for the current digest is cached forever. A stale digest
+    # redirects to the current one instead of 404ing: a CDN may keep
+    # serving HTML that references the old digest, and its images must
+    # keep working.
+    def send_digested_resource(resource, requested_digest)
+      if requested_digest == resource.digest
+        # Set the header directly: `expires_in immutable: true` renders
+        # as `immutable=true` on Rails 7.2.
+        response.headers["Cache-Control"] = "public, max-age=#{DIGESTED_RESOURCE_MAX_AGE.to_i}, immutable"
+        send_file resource.asset.path, disposition: :inline, type: resource.mime_type.to_s
+      else
+        # Swap only the last segment so a mount path like /admin/docs stays.
+        # Collapse leading slashes so the location can't become a
+        # protocol-relative URL to another host.
+        location = request.path.sub(%r{[^/]*\z}, File.basename(resource.digested_request_path))
+        redirect_to location.sub(%r{\A/+}, "/"), status: :found
+      end
+    end
+
+    # Returns `[resource, requested_digest]` if the request path is the
+    # digested path of a non-renderable resource. An exact match wins, so a
+    # file that is really named `logo-deadbeef.png` is served as is.
+    def requested_digested_resource
+      path = resource_request_path
+      site.get_digested(path) unless site.get(path)
+    end
+
+    def asset_resource(path)
+      path = path.to_s
+      unless path.start_with?("/")
+        raise ArgumentError, "sitepress_asset_path(#{path.inspect}) needs a current page to resolve a relative path" unless current_page
+
+        page_dir = current_page.asset.path.dirname.expand_path.relative_path_from(site.pages_path.expand_path)
+        path = File.expand_path(path, File.join("/", page_dir.to_s))
+      end
+      get(path)
     end
 
     # Sitepress::ResourceNotFound is handled in the default Sitepress::SiteController

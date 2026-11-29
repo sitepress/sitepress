@@ -38,6 +38,18 @@ module Sitepress
       @resources ||= ResourceIndexer.new(node: root, root_path: pages_path)
     end
 
+    # Resolves a digested request path such as `/de/foo/hero-3f9a1c2b.webp`
+    # to `[resource, requested_digest]`. Returns nil if the path carries no
+    # digest or the undigested resource is missing or renderable. The caller
+    # compares the requested digest with `resource.digest`.
+    def get_digested(request_path)
+      path, digest = DigestedPath.parse(request_path)
+      return unless path
+
+      resource = get(path)
+      [resource, digest] if resource&.digest
+    end
+
     def reload!
       @resources = @root = nil
       self

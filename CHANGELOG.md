@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### New Features
+
+- **Digested, cache-forever URLs for files in `pages/`.** Images, PDFs, fonts and other files without a template handler can now be linked with a URL that changes with their content:
+
+  ```erb
+  <%= image_tag sitepress_asset_path("hero.webp") %>
+  <%# => <img src="/de/foo/hero-3f9a1c2b.webp"> %>
+  ```
+
+  `sitepress_asset_path` takes a path relative to the current page's file, an absolute site path, or a resource, and includes the mount path of the site's controller. A request with the current digest is sent with `Cache-Control: max-age=31536000, public, immutable`. A request with an old digest redirects (302) to the current one, so HTML that a CDN still serves keeps its images working. The plain URL keeps working with `ETag`/`Last-Modified` revalidation. `Compiler::Files` writes both the plain and the digested file. New core API: `Sitepress::Static#digest`, `Sitepress::Resource#digest`, `Sitepress::Resource#digested_request_path` and `Sitepress::Site#get_digested`. Renderable pages never get a digest.
+
 ### Improvements
 
 - **Conditional GET for files served from `pages/`.** Files without a template handler (images, PDFs, fonts, ...) are now sent with `ETag` and `Last-Modified` headers, and a matching `If-None-Match` or `If-Modified-Since` gets a `304 Not Modified` instead of the whole file. Unless the app already set a `Cache-Control`, they are marked `max-age=0, public, must-revalidate`, so shared caches and CDNs may store them and revalidate. Previously they were sent with `Cache-Control: no-cache` and no validators, so every view downloaded them again.

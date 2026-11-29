@@ -71,6 +71,19 @@ module Sitepress
       File.join("/", path)
     end
 
+    # Content digest of a non-renderable resource (images, PDFs, ...), or
+    # nil for pages, whose output depends on more than their source file.
+    def digest
+      source.digest if !renderable? && source.respond_to?(:digest)
+    end
+
+    # Request path that changes with the content, e.g.
+    # `/de/foo/hero-3f9a1c2b.webp`, so it can be cached forever. Nil for
+    # renderable pages.
+    def digested_request_path
+      DigestedPath.build(request_path, digest) if digest
+    end
+
     # The `page_url|page_path` helper in Rails uses this method to determine the URL of a resource.
     def path
       File.join(*lineage, request_filename)
