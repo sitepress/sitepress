@@ -19,6 +19,7 @@ module Sitepress
   autoload :Directory,            "sitepress/directory"
   autoload :Data,                 "sitepress/data"
   autoload :Image,                "sitepress/image"
+  autoload :ImageMetadata,        "sitepress/image_metadata"
   autoload :Node,                 "sitepress/node"
   autoload :Page,                 "sitepress/page"
   autoload :Path,                 "sitepress/path"
