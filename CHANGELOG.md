@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+- **Image metadata** - Images can carry frontmatter-style YAML in their comment (the JPEG COM segment, or a PNG `tEXt`/`iTXt` chunk with the `Comment` keyword), and `Image#data` returns it alongside the measured `width` and `height`:
+  ```sh
+  magick photo.jpg -set comment "alt: A lake at dusk" photo.jpg
+  ```
+  ```ruby
+  site.get("/photos/lake.jpg").data["alt"] # => "A lake at dusk"
+  ```
+  Comments that aren't a YAML mapping are ignored, and measured dimensions always win over embedded ones.
+
 ## 5.0.0.beta4
 
 ### New Features
